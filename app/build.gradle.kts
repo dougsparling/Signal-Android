@@ -316,6 +316,7 @@ android {
 
       manifestPlaceholders["mapsKey"] = getMapsKey()
 
+      applicationIdSuffix = ".dev"
       buildConfigField("String", "BUILD_VARIANT_TYPE", "\"Debug\"")
       buildConfigField("boolean", "LINK_DEVICE_UX_ENABLED", "true")
     }
@@ -701,6 +702,7 @@ dependencies {
   }
   implementation(libs.dnsjava)
   implementation(libs.kotlinx.collections.immutable)
+  implementation(libs.vosk.android)
   implementation(libs.accompanist.permissions)
   implementation(libs.accompanist.drawablepainter)
   implementation(libs.kotlin.stdlib.jdk8)

@@ -47,7 +47,8 @@ import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
-import io.reactivex.rxjava3.disposables.Disposable;
+import io.reactivex.rxjava3.disposables.CompositeDisposable;
+import org.thoughtcrime.securesms.audio.VoiceNoteTranscriptionRepository;
 
 public final class AudioView extends FrameLayout {
 
@@ -75,6 +76,9 @@ public final class AudioView extends FrameLayout {
   @ColorInt private final int waveFormUnplayedBarsColor;
   @ColorInt private final int waveFormThumbTint;
 
+  @Nullable private final TextView transcribeButton;
+  @Nullable private final TextView transcriptionText;
+
   @Nullable private SlideClickListener downloadListener;
             private int                backwardsCounter;
             private int                lottieDirection;
@@ -83,7 +87,7 @@ public final class AudioView extends FrameLayout {
             private AudioSlide         audioSlide;
             private Callbacks          callbacks;
 
-            private Disposable disposable = Disposable.disposed();
+            private final CompositeDisposable disposables = new CompositeDisposable();
 
   private final Observer<VoiceNotePlaybackState> playbackStateObserver = this::onPlaybackState;
 
@@ -121,13 +125,15 @@ public final class AudioView extends FrameLayout {
           throw new IllegalStateException("Unsupported mode: " + mode);
       }
 
-      this.controlToggle   = findViewById(R.id.control_toggle);
-      this.playPauseButton = findViewById(R.id.play);
-      this.progressAndPlay = findViewById(R.id.progress_and_play);
-      this.downloadButton  = findViewById(R.id.download);
-      this.circleProgress  = findViewById(R.id.circle_progress);
-      this.seekBar         = findViewById(R.id.seek);
-      this.duration        = findViewById(R.id.duration);
+      this.controlToggle    = findViewById(R.id.control_toggle);
+      this.playPauseButton  = findViewById(R.id.play);
+      this.progressAndPlay  = findViewById(R.id.progress_and_play);
+      this.downloadButton   = findViewById(R.id.download);
+      this.circleProgress   = findViewById(R.id.circle_progress);
+      this.seekBar          = findViewById(R.id.seek);
+      this.duration         = findViewById(R.id.duration);
+      this.transcribeButton = findViewById(R.id.transcribe_button);
+      this.transcriptionText = findViewById(R.id.transcription_text);
 
       lottieDirection = REVERSE;
       this.playPauseButton.setOnClickListener(new PlayPauseClickedListener());
@@ -163,7 +169,7 @@ public final class AudioView extends FrameLayout {
   protected void onDetachedFromWindow() {
     super.onDetachedFromWindow();
     EventBus.getDefault().unregister(this);
-    disposable.dispose();
+    disposables.clear();
   }
 
   public void setProgressAndPlayBackgroundTint(@ColorInt int color) {
@@ -220,8 +226,8 @@ public final class AudioView extends FrameLayout {
       WaveFormSeekBarView waveFormView = (WaveFormSeekBarView) seekBar;
       waveFormView.setColors(waveFormPlayedBarsColor, waveFormUnplayedBarsColor, waveFormThumbTint);
       if (audioSlide == null || !Objects.equals(audioSlide.getUri(), audio.getUri())) {
-        disposable.dispose();
-        disposable = AudioWaveForms.getWaveForm(getContext(), audio.asAttachment())
+        disposables.clear();
+        disposables.add(AudioWaveForms.getWaveForm(getContext(), audio.asAttachment())
                                    .observeOn(AndroidSchedulers.mainThread())
                                    .subscribe(
                                        data -> {
@@ -233,7 +239,7 @@ public final class AudioView extends FrameLayout {
                                          waveFormView.setWaveData(data.getWaveForm());
                                        },
                                        t -> waveFormView.setWaveMode(false)
-                                   );
+                                   ));
       }
     }
 
@@ -242,6 +248,19 @@ public final class AudioView extends FrameLayout {
     }
 
     this.audioSlide = audio;
+
+    if (transcribeButton != null && transcriptionText != null) {
+      boolean isVoiceNote = audio.asAttachment().voiceNote;
+      if (isVoiceNote && showControls) {
+        transcribeButton.setVisibility(View.VISIBLE);
+        transcribeButton.setText(R.string.AudioView_transcribe);
+        transcribeButton.setEnabled(true);
+        transcribeButton.setOnClickListener(v -> startTranscription());
+      } else {
+        transcribeButton.setVisibility(View.GONE);
+        transcriptionText.setVisibility(View.GONE);
+      }
+    }
 
     if (SignalStore.internal().getShowArchiveStateHint() && audioSlide.asAttachment() instanceof DatabaseAttachment) {
       DatabaseAttachment dbAttachment = (DatabaseAttachment) audioSlide.asAttachment();
@@ -467,6 +486,36 @@ public final class AudioView extends FrameLayout {
       callbacks.onStopAndReset(audioSlide.getUri());
       rewind();
     }
+  }
+
+  private void startTranscription() {
+    if (audioSlide == null || audioSlide.getUri() == null) return;
+    if (transcribeButton == null || transcriptionText == null) return;
+
+    Uri uri = audioSlide.getUri();
+
+    transcribeButton.setEnabled(false);
+    transcribeButton.setText(R.string.AudioView_transcribing);
+    transcriptionText.setVisibility(View.GONE);
+
+    disposables.add(VoiceNoteTranscriptionRepository.transcribe(getContext().getApplicationContext(), uri)
+        .observeOn(AndroidSchedulers.mainThread())
+        .subscribe(
+            text -> {
+              transcribeButton.setVisibility(View.GONE);
+              if (text.isEmpty()) {
+                transcriptionText.setText(R.string.AudioView_transcription_error);
+              } else {
+                transcriptionText.setText(text);
+              }
+              transcriptionText.setVisibility(View.VISIBLE);
+            },
+            error -> {
+              Log.w(TAG, "Transcription failed", error);
+              transcribeButton.setEnabled(true);
+              transcribeButton.setText(R.string.AudioView_transcription_error);
+            }
+        ));
   }
 
   private class PlayPauseClickedListener implements View.OnClickListener {
