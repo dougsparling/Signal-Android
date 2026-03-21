@@ -52,6 +52,8 @@ val localProperties: Properties? = if (localPropertiesFile.exists()) {
 }
 val quickstartCredentialsDir: String? = localProperties?.getProperty("quickstart.credentials.dir")
 val benchmarkBackupFile: String? = localProperties?.getProperty("benchmark.backup.file")
+val huggingFaceToken: String = localProperties?.getProperty("huggingface.token")
+  ?: error("huggingface.token is missing from local.properties — required to download the Whisper model")
 
 val selectableVariants = listOf(
   "nightlyProdSpinner",
@@ -213,6 +215,7 @@ android {
 
     manifestPlaceholders["mapsKey"] = "AIzaSyCSx9xea86GwDKGznCAULE9Y5a8b-TfN9U"
 
+    buildConfigField("String", "HUGGING_FACE_TOKEN", "\"$huggingFaceToken\"")
     buildConfigField("long", "BUILD_TIMESTAMP", getLastCommitTimestamp() + "L")
     buildConfigField("String", "GIT_HASH", "\"${getGitHash()}\"")
     buildConfigField("String", "SIGNAL_URL", "\"https://chat.signal.org\"")
@@ -702,7 +705,7 @@ dependencies {
   }
   implementation(libs.dnsjava)
   implementation(libs.kotlinx.collections.immutable)
-  implementation(libs.vosk.android)
+  implementation(libs.sherpa.onnx.android)
   implementation(libs.accompanist.permissions)
   implementation(libs.accompanist.drawablepainter)
   implementation(libs.kotlin.stdlib.jdk8)

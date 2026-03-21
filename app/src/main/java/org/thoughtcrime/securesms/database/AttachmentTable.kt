@@ -182,6 +182,7 @@ class AttachmentTable(
     const val OFFLOAD_RESTORED_AT = "offload_restored_at"
     const val QUOTE_TARGET_CONTENT_TYPE = "quote_target_content_type"
     const val METADATA_ID = "metadata_id"
+    const val TRANSCRIPTION = "transcription"
 
     const val ATTACHMENT_JSON_ALIAS = "attachment_json"
 
@@ -237,7 +238,8 @@ class AttachmentTable(
       THUMBNAIL_FILE,
       THUMBNAIL_RESTORE_STATE,
       ARCHIVE_TRANSFER_STATE,
-      ATTACHMENT_UUID
+      ATTACHMENT_UUID,
+      TRANSCRIPTION
     )
 
     private val PROJECTION_WITH_METADATA = PROJECTION.map { if (it == ID) "$TABLE_NAME.$ID" else it }.toTypedArray() + AttachmentMetadataTable.PROJECTION
@@ -287,7 +289,8 @@ class AttachmentTable(
         $OFFLOAD_RESTORED_AT INTEGER DEFAULT 0,
         $QUOTE_TARGET_CONTENT_TYPE TEXT DEFAULT NULL,
         $ARCHIVE_THUMBNAIL_TRANSFER_STATE INTEGER DEFAULT ${ArchiveTransferState.NONE.value},
-        $METADATA_ID INTEGER DEFAULT NULL REFERENCES ${AttachmentMetadataTable.TABLE_NAME} (${AttachmentMetadataTable.ID})
+        $METADATA_ID INTEGER DEFAULT NULL REFERENCES ${AttachmentMetadataTable.TABLE_NAME} (${AttachmentMetadataTable.ID}),
+        $TRANSCRIPTION TEXT DEFAULT NULL
       )
       """
 
@@ -1944,6 +1947,23 @@ class AttachmentTable(
       .run()
   }
 
+  fun setTranscription(id: AttachmentId, text: String) {
+    writableDatabase
+      .update(TABLE_NAME)
+      .values(TRANSCRIPTION to text)
+      .where("$ID = ?", id.id)
+      .run()
+  }
+
+  fun getTranscription(id: AttachmentId): String? {
+    return readableDatabase
+      .select(TRANSCRIPTION)
+      .from(TABLE_NAME)
+      .where("$ID = ?", id.id)
+      .run()
+      .readToSingleObject { it.requireString(TRANSCRIPTION) }
+  }
+
   fun updateDisplayOrder(orderMap: Map<AttachmentId, Int?>) {
     writableDatabase.withinTransaction { db ->
       for ((key, value) in orderMap) {
@@ -3433,7 +3453,8 @@ class AttachmentTable(
       thumbnailRestoreState = ThumbnailRestoreState.deserialize(cursor.requireInt(THUMBNAIL_RESTORE_STATE)),
       archiveTransferState = ArchiveTransferState.deserialize(cursor.requireInt(ARCHIVE_TRANSFER_STATE)),
       uuid = UuidUtil.parseOrNull(cursor.requireString(ATTACHMENT_UUID)),
-      metadata = AttachmentMetadataTable.getMetadata(cursor)
+      metadata = AttachmentMetadataTable.getMetadata(cursor),
+      transcription = cursor.requireString(TRANSCRIPTION)
     )
   }
 

@@ -3220,8 +3220,8 @@
     <!-- AudioView -->
     <string name="AudioView_duration" translatable="false">%1$d:%2$02d</string>
     <string name="AudioView_transcribe">Transcribe</string>
-    <string name="AudioView_transcribing">Transcribing\u2026</string>
     <string name="AudioView_transcription_error">Transcription failed</string>
+    <string name="AudioView_downloading_transcription_model">Downloading transcription model…</string>
 
     <!-- MessageDisplayHelper -->
     <string name="MessageDisplayHelper_message_encrypted_for_non_existing_session">Message encrypted for non-existing session</string>

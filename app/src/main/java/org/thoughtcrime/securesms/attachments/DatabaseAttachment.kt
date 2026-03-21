@@ -43,6 +43,9 @@ class DatabaseAttachment : Attachment {
   @JvmField
   val metadata: AttachmentMetadata?
 
+  @JvmField
+  val transcription: String?
+
   private val hasThumbnail: Boolean
   val displayOrder: Int
 
@@ -81,7 +84,8 @@ class DatabaseAttachment : Attachment {
     archiveTransferState: AttachmentTable.ArchiveTransferState,
     uuid: UUID?,
     quoteTargetContentType: String?,
-    metadata: AttachmentMetadata?
+    metadata: AttachmentMetadata?,
+    transcription: String? = null
   ) : super(
     contentType = contentType,
     transferState = transferProgress,
@@ -118,6 +122,7 @@ class DatabaseAttachment : Attachment {
     this.thumbnailRestoreState = thumbnailRestoreState
     this.archiveTransferState = archiveTransferState
     this.metadata = metadata
+    this.transcription = transcription
   }
 
   constructor(parcel: Parcel) : super(parcel) {
@@ -131,6 +136,7 @@ class DatabaseAttachment : Attachment {
     thumbnailRestoreState = AttachmentTable.ThumbnailRestoreState.deserialize(parcel.readInt())
     archiveTransferState = AttachmentTable.ArchiveTransferState.deserialize(parcel.readInt())
     metadata = ParcelCompat.readParcelable(parcel, AttachmentMetadata::class.java.classLoader, AttachmentMetadata::class.java)
+    transcription = parcel.readString()
   }
 
   override fun writeToParcel(dest: Parcel, flags: Int) {
@@ -145,6 +151,7 @@ class DatabaseAttachment : Attachment {
     dest.writeInt(thumbnailRestoreState.value)
     dest.writeInt(archiveTransferState.value)
     dest.writeParcelable(metadata, 0)
+    dest.writeString(transcription)
   }
 
   override val uri: Uri?

@@ -11,10 +11,12 @@ import android.util.AttributeSet;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.SeekBar;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
@@ -37,6 +39,7 @@ import org.thoughtcrime.securesms.R;
 import org.thoughtcrime.securesms.attachments.DatabaseAttachment;
 import org.thoughtcrime.securesms.audio.AudioWaveForms;
 import org.thoughtcrime.securesms.components.voice.VoiceNotePlaybackState;
+import org.thoughtcrime.securesms.attachments.DatabaseAttachment;
 import org.thoughtcrime.securesms.database.AttachmentTable;
 import org.thoughtcrime.securesms.events.PartProgressEvent;
 import org.thoughtcrime.securesms.keyvalue.SignalStore;
@@ -76,8 +79,8 @@ public final class AudioView extends FrameLayout {
   @ColorInt private final int waveFormUnplayedBarsColor;
   @ColorInt private final int waveFormThumbTint;
 
-  @Nullable private final TextView transcribeButton;
-  @Nullable private final TextView transcriptionText;
+  @Nullable private final ImageView transcribeButton;
+  @Nullable private final TextView  transcriptionText;
 
   @Nullable private SlideClickListener downloadListener;
             private int                backwardsCounter;
@@ -132,7 +135,7 @@ public final class AudioView extends FrameLayout {
       this.circleProgress   = findViewById(R.id.circle_progress);
       this.seekBar          = findViewById(R.id.seek);
       this.duration         = findViewById(R.id.duration);
-      this.transcribeButton = findViewById(R.id.transcribe_button);
+      this.transcribeButton  = findViewById(R.id.transcribe_button);
       this.transcriptionText = findViewById(R.id.transcription_text);
 
       lottieDirection = REVERSE;
@@ -186,6 +189,8 @@ public final class AudioView extends FrameLayout {
                        final boolean forceHideDuration)
   {
     this.callbacks = callbacks;
+
+    resetWidth();
 
     if (duration != null) {
       duration.setVisibility(View.VISIBLE);
@@ -252,10 +257,22 @@ public final class AudioView extends FrameLayout {
     if (transcribeButton != null && transcriptionText != null) {
       boolean isVoiceNote = audio.asAttachment().voiceNote;
       if (isVoiceNote && showControls) {
-        transcribeButton.setVisibility(View.VISIBLE);
-        transcribeButton.setText(R.string.AudioView_transcribe);
-        transcribeButton.setEnabled(true);
-        transcribeButton.setOnClickListener(v -> startTranscription());
+        String savedTranscription = null;
+        if (audio.asAttachment() instanceof DatabaseAttachment) {
+          savedTranscription = ((DatabaseAttachment) audio.asAttachment()).transcription;
+        }
+        if (savedTranscription != null && !savedTranscription.isEmpty()) {
+          transcribeButton.setVisibility(View.GONE);
+          transcriptionText.setText(savedTranscription);
+          transcriptionText.setVisibility(View.VISIBLE);
+          expandWidth();
+        } else {
+          transcribeButton.setVisibility(View.VISIBLE);
+          transcribeButton.setEnabled(true);
+          transcribeButton.setAlpha(1f);
+          transcribeButton.setOnClickListener(v -> startTranscription());
+          transcriptionText.setVisibility(View.GONE);
+        }
       } else {
         transcribeButton.setVisibility(View.GONE);
         transcriptionText.setVisibility(View.GONE);
@@ -416,6 +433,10 @@ public final class AudioView extends FrameLayout {
 
     this.downloadButton.setColorFilter(foregroundTint, PorterDuff.Mode.SRC_IN);
 
+    if (this.transcribeButton != null) {
+      this.transcribeButton.setColorFilter(foregroundTint, PorterDuff.Mode.SRC_IN);
+    }
+
     if (circleProgress != null) {
       this.circleProgress.setBarColor(foregroundTint);
     }
@@ -488,6 +509,22 @@ public final class AudioView extends FrameLayout {
     }
   }
 
+  private void expandWidth() {
+    ViewGroup.LayoutParams params = getLayoutParams();
+    if (params != null) {
+      params.width = getResources().getDimensionPixelSize(R.dimen.message_audio_width_transcribed);
+      setLayoutParams(params);
+    }
+  }
+
+  private void resetWidth() {
+    ViewGroup.LayoutParams params = getLayoutParams();
+    if (params != null && params.width != ViewGroup.LayoutParams.WRAP_CONTENT && params.width != ViewGroup.LayoutParams.MATCH_PARENT) {
+      params.width = getResources().getDimensionPixelSize(R.dimen.message_audio_width);
+      setLayoutParams(params);
+    }
+  }
+
   private void startTranscription() {
     if (audioSlide == null || audioSlide.getUri() == null) return;
     if (transcribeButton == null || transcriptionText == null) return;
@@ -495,10 +532,12 @@ public final class AudioView extends FrameLayout {
     Uri uri = audioSlide.getUri();
 
     transcribeButton.setEnabled(false);
-    transcribeButton.setText(R.string.AudioView_transcribing);
+    transcribeButton.setAlpha(0.4f);
     transcriptionText.setVisibility(View.GONE);
 
-    disposables.add(VoiceNoteTranscriptionRepository.transcribe(getContext().getApplicationContext(), uri)
+    disposables.add(
+        VoiceNoteTranscriptionRepository.transcribe(getContext().getApplicationContext(), uri, () ->
+            post(() -> Toast.makeText(getContext(), R.string.AudioView_downloading_transcription_model, Toast.LENGTH_LONG).show()))
         .observeOn(AndroidSchedulers.mainThread())
         .subscribe(
             text -> {
@@ -509,11 +548,14 @@ public final class AudioView extends FrameLayout {
                 transcriptionText.setText(text);
               }
               transcriptionText.setVisibility(View.VISIBLE);
+              expandWidth();
             },
             error -> {
               Log.w(TAG, "Transcription failed", error);
               transcribeButton.setEnabled(true);
-              transcribeButton.setText(R.string.AudioView_transcription_error);
+              transcribeButton.setAlpha(1f);
+              transcriptionText.setText(R.string.AudioView_transcription_error);
+              transcriptionText.setVisibility(View.VISIBLE);
             }
         ));
   }

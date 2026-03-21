@@ -43,30 +43,30 @@
                 tools:text="00:30"
                 tools:visibility="visible" />
 
-        </LinearLayout>
+            <ImageView
+                android:id="@+id/transcribe_button"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_gravity="center_vertical"
+                android:background="@drawable/circle_touch_highlight_background"
+                android:clickable="true"
+                android:contentDescription="@string/AudioView_transcribe"
+                android:focusable="true"
+                android:padding="12dp"
+                android:src="@drawable/symbol_text_square_24"
+                android:visibility="gone" />
 
-        <TextView
-            android:id="@+id/transcribe_button"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="48dp"
-            android:layout_marginTop="2dp"
-            android:layout_marginBottom="2dp"
-            android:clickable="true"
-            android:focusable="true"
-            android:text="@string/AudioView_transcribe"
-            android:textAppearance="?android:attr/textAppearanceSmall"
-            android:textColor="@color/signal_colorPrimary"
-            android:visibility="gone" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/transcription_text"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="48dp"
+            android:layout_marginStart="8dp"
             android:layout_marginEnd="8dp"
             android:layout_marginTop="2dp"
-            android:layout_marginBottom="4dp"
+            android:layout_marginBottom="8dp"
+            android:gravity="start"
             android:textIsSelectable="true"
             android:textAppearance="?android:attr/textAppearanceSmall"
             android:textColor="@color/signal_text_primary"
