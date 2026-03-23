@@ -2407,7 +2407,8 @@ class AttachmentTable(
               thumbnailRestoreState = ThumbnailRestoreState.deserialize(jsonObject.getInt(THUMBNAIL_RESTORE_STATE)),
               archiveTransferState = ArchiveTransferState.deserialize(jsonObject.getInt(ARCHIVE_TRANSFER_STATE)),
               uuid = UuidUtil.parseOrNull(jsonObject.getString(ATTACHMENT_UUID)),
-              metadata = null
+              metadata = null,
+              transcription = jsonObject.getString(TRANSCRIPTION)
             )
           }
         }
